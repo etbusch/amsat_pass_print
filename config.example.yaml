@@ -1,0 +1,175 @@
+# Configuration for the daily amateur satellite pass report.
+
+location:
+  # Maidenhead grid square for your station. Used to compute lat/lon.
+  # 6-character (subsquare) grids give ~10x more precise lat/lon than 4-character.
+  grid_square: "SET_ME"
+  # Antenna/ground elevation in meters above sea level (0 is fine if unknown).
+  elevation_m: 0
+
+pass_prediction:
+  # Only report passes whose maximum elevation is at least this many degrees.
+  min_max_elevation_deg: 30
+  # How many hours ahead (from the moment the script runs) to search for passes.
+  # 24h comfortably covers "today" when run early in the morning via cron.
+  hours_ahead: 12
+  # Passes with max elevation below this are still computed internally but never
+  # shown; kept separate from min_max_elevation_deg in case you want to relax
+  # the report threshold without touching horizon math. Leave at 0 unless you
+  # have obstructions (trees, buildings) raising your real horizon.
+  min_horizon_deg: 0
+  # Passes at or above this max elevation are visually highlighted (see
+  # printer.highlight_style below), so the ones worth rushing outside for
+  # stand out on the receipt. Set to null to disable highlighting entirely.
+  highlight_min_elevation_deg: 60
+
+tle:
+  # CelesTrak group used to fetch fresh TLEs each run.
+  celestrak_group_url: "https://celestrak.org/NORAD/elements/gp.php?GROUP=amateur&FORMAT=tle"
+  # Local cache so a failed fetch (or running twice) doesn't require network access.
+  cache_file: "tle_cache.txt"
+  # Re-fetch if the cache is older than this many hours.
+  max_cache_age_hours: 20
+
+printer:
+  # This matches the existing working setup in /home/eric/workspace/epson/printimage.py
+  # (python-escpos Network printer, raw ESC/POS over TCP port 9100).
+  host: "10.0.0.61"
+  port: 9100
+  # Which ESC/POS font to use: "a" (12x24, default/larger) or "b" (9x24,
+  # condensed). Using the smaller font fits more on each line and shortens
+  # the receipt.
+  font: "b"
+  # Characters per line for the font above. TM-H6000V on standard 3in (80mm)
+  # paper is 42 columns at Font A, 56 columns at the condensed Font B.
+  # If the physical printout doesn't line up, do a test print and adjust
+  # this to match.
+  columns: 56
+  # How to visually call out passes at/above pass_prediction's
+  # highlight_min_elevation_deg: "bold", "invert" (white-on-black block --
+  # try it and see if you like it better than bold), or "none".
+  highlight_style: "bold"
+  # Cut the paper after printing the report.
+  cut_after: true
+  # Sound the printer's buzzer once the report is fully printed (and cut).
+  # Requires the printer's buzzer to be enabled in hardware/memory switch
+  # settings -- if you don't hear anything, that's the likely reason.
+  beep_after: true
+  beep_times: 2       # 1-9 beeps
+  beep_duration: 4    # 1-9, higher = longer per beep
+
+# Satellite list. Matched against TLEs from the CelesTrak "amateur" group above
+# by NORAD catalog number (stable) -- the "name" here is just for display and
+# for you to recognize entries; it does not have to match the TLE name exactly.
+#
+# This starting list was built from amsat.org/status (2026-08-08) crossed with
+# the current CelesTrak amateur TLE set. A few satellites shown as active on
+# the AMSAT status page do NOT currently have a published TLE in CelesTrak's
+# amateur group (often because they're too new or not yet cataloged) and are
+# NOT included below -- see the commented-out block at the bottom. Add them
+# with a norad_id once you find one (e.g. via https://www.n2yo.com/ search or
+# celestrak's other element groups).
+satellites:
+  # Frequencies below are current as of 2026-08-08 per amsat.org/status's live
+  # FM/linear/digipeater tables. FM birds needing a CTCSS tone to open/arm the
+  # repeater have it noted inline on the uplink; re-check amsat.org if a bird
+  # goes quiet, since these do change.
+
+  # --- FM voice repeaters ---
+  - name: "ISS (FM voice + Digi + Crew)"
+    norad_id: 25544
+    mode: "FM/Digi/Voice"
+    uplink: "145.990 (67 Hz tone)"
+    downlink: "437.800"
+    # ISS also runs a separate APRS digipeater simplex on 145.825 -- not
+    # shown here since this entry's uplink/downlink reflect the FM repeater.
+  - name: "SO-50"
+    norad_id: 27607
+    mode: "FM"
+    uplink: "145.850 (67 Hz tone; 74.4 Hz/2s to arm)"
+    downlink: "436.795"
+  - name: "AO-91 (RadFxSat / Fox-1B)"
+    norad_id: 43017
+    mode: "FM"
+    uplink: "435.250"
+    downlink: "145.960"
+    # Avoid working this one during eclipse (battery status).
+  - name: "AO-123 (ASRTU-1)"
+    norad_id: 61781
+    mode: "FM"
+    uplink: "145.850 (67 Hz tone)"
+    downlink: "435.400"
+  - name: "PO-101 (Diwata-2B)"
+    norad_id: 43678
+    mode: "FM"
+    uplink: "437.500 (141.3 Hz tone)"
+    downlink: "145.900"
+
+  # --- Linear transponders (SSB/CW) ---
+  - name: "AO-7"
+    norad_id: 7530
+    mode: "Linear U/v + V/a"
+    # AO-7 alternates modes A and B on a schedule/sunlight; both ranges shown.
+    uplink: "145.850-145.950 (Mode A) / 432.125-432.175 (Mode B)"
+    downlink: "29.400-29.500 (Mode A) / 145.925-145.975 (Mode B)"
+  - name: "AO-73 (FUNcube-1)"
+    norad_id: 39444
+    mode: "Linear U/v"
+    uplink: "435.130-435.150"
+    downlink: "145.950-145.970"
+  - name: "FO-29"
+    norad_id: 24278
+    mode: "Linear V/u"
+    uplink: "145.900-146.000"
+    downlink: "435.800-435.900"
+  - name: "JO-97 (JY1SAT)"
+    norad_id: 43803
+    mode: "Linear U/v"
+    uplink: "435.100-435.120"
+    downlink: "145.855-145.875"
+  - name: "RS-44"
+    norad_id: 44909
+    mode: "Linear V/u"
+    uplink: "145.935-145.995"
+    downlink: "435.610-435.670"
+
+  # --- Digipeaters / APRS ---
+  - name: "CroCube"
+    norad_id: 62394
+    mode: "UHF Digi (9k6 GFSK/G3RUH)"
+    uplink: "436.775"
+    downlink: "436.775"
+  - name: "GRBBeta"
+    norad_id: 60237
+    mode: "VHF/UHF Digi (9k6 GFSK/G3RUH)"
+    uplink: "145.935"
+    downlink: "436.785"
+  - name: "KNACKSAT-2"
+    norad_id: 67683
+    mode: "VHF Digi (9k6 APRS)"
+    uplink: "145.825"
+    downlink: "145.825"
+  - name: "LASARsat"
+    norad_id: 62391
+    mode: "UHF Digi (9k6 GFSK/G3RUH)"
+    uplink: "436.925"
+    downlink: "436.925"
+  - name: "Marina"
+    norad_id: 69920
+    mode: "VHF/UHF Digi (9k6 GFSK/G3RUH)"
+    uplink: "145.925"
+    downlink: "436.680"
+  - name: "SONATE-2"
+    norad_id: 59112
+    mode: "VHF Digi (1k2 APRS)"
+    uplink: "145.825"
+    downlink: "145.825"
+
+  #     TLE group as of 2026-08-08 -- no norad_id available yet, so they can't
+  #     be predicted until you add one:
+  #   CAS-3H       [FM]
+  #   IO-86        [FM]
+  #   RS95S        [FM / SSTV]
+  #   Foresail-1p  [UHF Digi]
+  #   HC1PX        [SSTV]
+  #   T.Microsat-1 [Music]
